@@ -14,10 +14,17 @@ const uploadedFrames: FlexCarouselItem[] = Object.entries(frameModules)
         .split('/')
         .pop()
         ?.replace(/(\.[^.]+)+$/, '') ?? '';
-    const isGeneric = /^\d+$/.test(rawName) || /^snapgram/i.test(rawName);
+    const isGeneric =
+      /^\d+$/.test(rawName) ||
+      /^snapgram/i.test(rawName) ||
+      /^download(\s*\(\d+\))?$/i.test(rawName);
     const title = isGeneric || !rawName
       ? `Frame ${String(idx + 1).padStart(2, '0')}`
-      : rawName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      : rawName
+          .replace(/[-_]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, (c) => c.toUpperCase());
     return { src, alt: title, title };
   });
 
