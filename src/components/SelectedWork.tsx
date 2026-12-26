@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, ArrowUpRight } from 'lucide-react';
 import {
@@ -15,174 +22,175 @@ import {
   preloadVideoUrl,
 } from '../utils/media';
 
+const MAX_CONCURRENT_VIDEOS = 3;
+
 const ACCENT_BADGE_MAP: Record<AccentTone, string> = {
   lime: 'border-[#D9F99D]/30 bg-[#D9F99D]/10 text-[#D9F99D]',
   violet: 'border-[#A78BFA]/30 bg-[#A78BFA]/10 text-[#A78BFA]',
   coral: 'border-[#FB7185]/30 bg-[#FB7185]/10 text-[#FB7185]',
 };
 
-const ACCENT_GLOW_MAP: Record<AccentTone, string> = {
-  lime: 'group-hover:border-[#D9F99D]/40 group-hover:shadow-[0_0_40px_rgba(217,249,157,0.08)]',
-  violet: 'group-hover:border-[#A78BFA]/40 group-hover:shadow-[0_0_40px_rgba(167,139,250,0.09)]',
-  coral: 'group-hover:border-[#FB7185]/40 group-hover:shadow-[0_0_40px_rgba(251,113,133,0.09)]',
+const ACCENT_BORDER_MAP: Record<AccentTone, string> = {
+  lime: 'hover:border-[#D9F99D]/45',
+  violet: 'hover:border-[#A78BFA]/45',
+  coral: 'hover:border-[#FB7185]/45',
 };
 
 interface VideoCardProps {
   project: ProjectItem;
-  pausedByModal: boolean;
-  onOpen: () => void;
+  shouldPlay: boolean;
+  onOpen: (id: string) => void;
+  onHoverChange: (id: string | null) => void;
+  registerCard: (id: string, el: HTMLElement | null) => void;
 }
 
-const VideoCard: React.FC<VideoCardProps> = ({
-  project,
-  pausedByModal,
-  onOpen,
-}) => {
-  const cardRef = useRef<HTMLElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [inView, setInView] = useState(false);
+const VideoCard: React.FC<VideoCardProps> = memo(
+  ({ project, shouldPlay, onOpen, onHoverChange, registerCard }) => {
+    const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const isVertical = project.aspectRatio === '9:16';
-  const isFourThree = project.aspectRatio === '4:3';
+    const isVertical = project.aspectRatio === '9:16';
+    const isFourThree = project.aspectRatio === '4:3';
 
-  const previewUrl = useMemo(
-    () => getOptimizedVideoUrl(project.previewVideoUrl, false),
-    [project.previewVideoUrl]
-  );
-  const posterUrl = useMemo(
-    () => getVideoPosterUrl(project.previewVideoUrl),
-    [project.previewVideoUrl]
-  );
-  const modalUrl = useMemo(
-    () => getOptimizedVideoUrl(project.fullVideoUrl, true),
-    [project.fullVideoUrl]
-  );
-
-  // Only decode/play preview video when visible in viewport
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setInView(entry.isIntersecting);
-      },
-      { rootMargin: '120px 0px', threshold: 0.1 }
+    const previewUrl = useMemo(
+      () => getOptimizedVideoUrl(project.previewVideoUrl, false),
+      [project.previewVideoUrl]
+    );
+    const posterUrl = useMemo(
+      () => getVideoPosterUrl(project.previewVideoUrl),
+      [project.previewVideoUrl]
+    );
+    const modalUrl = useMemo(
+      () => getOptimizedVideoUrl(project.fullVideoUrl, true),
+      [project.fullVideoUrl]
     );
 
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    const setRef = useCallback(
+      (el: HTMLElement | null) => {
+        registerCard(project.id, el);
+      },
+      [project.id, registerCard]
+    );
 
-  // Synchronize video playback with viewport visibility & modal state
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
+    // Play/pause based on shared observer + concurrency cap + modal state
+    useEffect(() => {
+      const video = videoRef.current;
+      if (!video) return;
 
-    if (inView && !pausedByModal) {
-      video.play().catch(() => {
-        // Autoplay may be blocked by browser policy; poster stays visible
-      });
-    } else {
-      video.pause();
-    }
-  }, [inView, pausedByModal]);
+      if (shouldPlay) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    }, [shouldPlay]);
 
-  const handleWarmup = () => {
-    preloadVideoUrl(modalUrl);
-  };
+    const handlePointerEnter = useCallback(() => {
+      onHoverChange(project.id);
+      preloadVideoUrl(modalUrl);
+    }, [modalUrl, onHoverChange, project.id]);
 
-  return (
-    <motion.article
-      ref={cardRef}
-      layout
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      onClick={onOpen}
-      onPointerEnter={handleWarmup}
-      onFocus={handleWarmup}
-      data-cursor="VIEW"
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215] p-4 transition-all duration-300 will-change-transform transform-gpu ${
-        ACCENT_GLOW_MAP[project.accent]
-      } ${isVertical ? 'lg:row-span-2' : ''}`}
-    >
-      {/* Media Frame preserving authentic Aspect Ratio */}
-      <div>
-        <div
-          className={`relative w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#09090B] will-change-transform transform-gpu ${
-            isVertical
-              ? 'aspect-[9/16]'
-              : isFourThree
-                ? 'aspect-[4/3]'
-                : 'aspect-video'
-          }`}
-          style={{ background: project.posterGradient }}
-        >
-          <video
-            ref={videoRef}
-            src={previewUrl}
-            poster={posterUrl || undefined}
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] will-change-transform transform-gpu"
-          />
-          {/* Lightweight badges with NO backdrop-blur over video to avoid GPU stutter */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#09090B]/75 to-transparent p-3">
-            <span className="rounded-full border border-white/10 bg-[#09090B]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.16em] text-[#F4F4F5]">
-              {project.index}
+    const handlePointerLeave = useCallback(() => {
+      onHoverChange(null);
+    }, [onHoverChange]);
+
+    const handleOpen = useCallback(() => {
+      onOpen(project.id);
+    }, [onOpen, project.id]);
+
+    return (
+      <motion.article
+        ref={setRef}
+        layout="position"
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        onClick={handleOpen}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+        onFocus={handlePointerEnter}
+        data-cursor="VIEW"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleOpen();
+          }
+        }}
+        className={`group flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215] p-4 transition-colors duration-200 ${
+          ACCENT_BORDER_MAP[project.accent]
+        } ${isVertical ? 'lg:row-span-2' : ''}`}
+      >
+        {/* Media Frame preserving authentic Aspect Ratio */}
+        <div>
+          <div
+            className={`relative w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#09090B] ${
+              isVertical
+                ? 'aspect-[9/16]'
+                : isFourThree
+                  ? 'aspect-[4/3]'
+                  : 'aspect-video'
+            }`}
+            style={{ background: project.posterGradient }}
+          >
+            <video
+              ref={videoRef}
+              src={previewUrl}
+              poster={posterUrl || undefined}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] transform-gpu"
+            />
+            {/* Lightweight opaque badges — zero backdrop-blur over video */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#09090B]/75 to-transparent p-3">
+              <span className="rounded-full border border-white/10 bg-[#09090B]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.16em] text-[#F4F4F5]">
+                {project.index}
+              </span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#09090B]/85 text-[#D9F99D] transition-transform duration-200 group-hover:scale-110">
+                <Play className="h-3 w-3 translate-x-[0.5px]" />
+              </span>
+            </div>
+          </div>
+
+          {/* Card Metadata */}
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-[0.12em] ${
+                ACCENT_BADGE_MAP[project.accent]
+              }`}
+            >
+              {project.category}
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-[#09090B]/85 text-[#D9F99D] transition-transform duration-300 group-hover:scale-110">
-              <Play className="h-3 w-3 translate-x-[0.5px]" />
+            <span className="font-mono text-[10px] tracking-[0.14em] text-[#A1A1AA]">
+              {project.aspectRatio}
             </span>
           </div>
+
+          <h3 className="mt-3 font-display text-xl font-bold tracking-tight text-[#F4F4F5] transition-colors group-hover:text-[#D9F99D]">
+            {project.title}
+          </h3>
+
+          <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA]">
+            {project.formatLabel}
+          </p>
+          <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA]">
+            {project.tagline}
+          </p>
         </div>
 
-        {/* Card Metadata */}
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <span
-            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-[0.12em] ${
-              ACCENT_BADGE_MAP[project.accent]
-            }`}
-          >
-            {project.category}
-          </span>
-          <span className="font-mono text-[10px] tracking-[0.14em] text-[#A1A1AA]">
-            {project.aspectRatio}
-          </span>
+        {/* Card Footer */}
+        <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-3.5 font-mono text-[11px] tracking-[0.14em] text-[#F4F4F5]">
+          <span>VIEW BREAKDOWN</span>
+          <ArrowUpRight className="h-4 w-4 text-[#A1A1AA] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#D9F99D]" />
         </div>
+      </motion.article>
+    );
+  }
+);
 
-        <h3 className="mt-3 font-display text-xl font-bold tracking-tight text-[#F4F4F5] transition-colors group-hover:text-[#D9F99D]">
-          {project.title}
-        </h3>
-
-        <p className="mt-1.5 font-mono text-[11px] text-[#A1A1AA]">
-          {project.formatLabel}
-        </p>
-        <p className="mt-2.5 text-sm leading-relaxed text-[#A1A1AA]">
-          {project.tagline}
-        </p>
-      </div>
-
-      {/* Card Footer */}
-      <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-3.5 font-mono text-[11px] tracking-[0.14em] text-[#F4F4F5]">
-        <span>VIEW BREAKDOWN</span>
-        <ArrowUpRight className="h-4 w-4 text-[#A1A1AA] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#D9F99D]" />
-      </div>
-    </motion.article>
-  );
-};
+VideoCard.displayName = 'VideoCard';
 
 interface SelectedWorkProps {
   externalModalOpen?: boolean;
@@ -193,28 +201,115 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
 }) => {
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const cardElementsRef = useRef<Map<string, HTMLElement>>(new Map());
+  const observerRef = useRef<IntersectionObserver | null>(null);
 
   const filteredProjects = useMemo(() => {
     if (activeCategory === 'All') return PROJECTS;
     return PROJECTS.filter((p) => p.category === activeCategory);
   }, [activeCategory]);
 
+  // Single shared IntersectionObserver across all portfolio video cards
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisibleIds((prev) => {
+          let changed = false;
+          const next = new Set(prev);
+          for (const entry of entries) {
+            const id = (entry.target as HTMLElement).dataset.projectId;
+            if (!id) continue;
+            if (entry.isIntersecting) {
+              if (!next.has(id)) {
+                next.add(id);
+                changed = true;
+              }
+            } else if (next.has(id)) {
+              next.delete(id);
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      },
+      { threshold: 0.25 }
+    );
+
+    observerRef.current = observer;
+
+    cardElementsRef.current.forEach((el) => observer.observe(el));
+
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
+  }, [filteredProjects]);
+
+  const registerCard = useCallback((id: string, el: HTMLElement | null) => {
+    const map = cardElementsRef.current;
+    const prevEl = map.get(id);
+    if (prevEl && prevEl !== el) {
+      observerRef.current?.unobserve(prevEl);
+      map.delete(id);
+    }
+    if (el) {
+      el.dataset.projectId = id;
+      map.set(id, el);
+      observerRef.current?.observe(el);
+    }
+  }, []);
+
   const selectedProject: ProjectItem | null =
     selectedIndex !== null ? filteredProjects[selectedIndex] ?? null : null;
 
   const isAnyModalOpen = Boolean(selectedProject) || externalModalOpen;
 
-  const handleNext = () => {
-    if (selectedIndex === null) return;
-    setSelectedIndex((selectedIndex + 1) % filteredProjects.length);
-  };
+  // Strictly cap active concurrent playing videos to MAX_CONCURRENT_VIDEOS (3),
+  // prioritizing hovered card and pausing all when any modal is open.
+  const activePlayingIds = useMemo(() => {
+    const playing = new Set<string>();
+    if (isAnyModalOpen) return playing;
 
-  const handlePrev = () => {
-    if (selectedIndex === null) return;
-    setSelectedIndex(
-      (selectedIndex - 1 + filteredProjects.length) % filteredProjects.length
+    if (hoveredId && filteredProjects.some((p) => p.id === hoveredId)) {
+      playing.add(hoveredId);
+    }
+
+    for (const p of filteredProjects) {
+      if (playing.size >= MAX_CONCURRENT_VIDEOS) break;
+      if (visibleIds.has(p.id)) {
+        playing.add(p.id);
+      }
+    }
+
+    return playing;
+  }, [filteredProjects, hoveredId, isAnyModalOpen, visibleIds]);
+
+  const handleOpenById = useCallback(
+    (id: string) => {
+      const idx = filteredProjects.findIndex((p) => p.id === id);
+      if (idx !== -1) setSelectedIndex(idx);
+    },
+    [filteredProjects]
+  );
+
+  const handleClose = useCallback(() => setSelectedIndex(null), []);
+
+  const handleNext = useCallback(() => {
+    setSelectedIndex((prev) =>
+      prev === null ? null : (prev + 1) % filteredProjects.length
     );
-  };
+  }, [filteredProjects.length]);
+
+  const handlePrev = useCallback(() => {
+    setSelectedIndex((prev) =>
+      prev === null
+        ? null
+        : (prev - 1 + filteredProjects.length) % filteredProjects.length
+    );
+  }, [filteredProjects.length]);
 
   return (
     <section id="work" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
@@ -246,6 +341,7 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
                 onClick={() => {
                   setActiveCategory(category);
                   setSelectedIndex(null);
+                  setVisibleIds(new Set());
                 }}
                 className={`relative rounded-full px-4 py-2 font-mono text-[11px] tracking-[0.12em] transition-colors ${
                   isActive ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
@@ -266,26 +362,25 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
       </div>
 
       {/* Responsive Asymmetric Bento Grid */}
-      <motion.div
-        layout
-        className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-      >
+      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         <AnimatePresence mode="popLayout">
-          {filteredProjects.map((project, idx) => (
+          {filteredProjects.map((project) => (
             <VideoCard
               key={project.id}
               project={project}
-              pausedByModal={isAnyModalOpen}
-              onOpen={() => setSelectedIndex(idx)}
+              shouldPlay={activePlayingIds.has(project.id)}
+              onOpen={handleOpenById}
+              onHoverChange={setHoveredId}
+              registerCard={registerCard}
             />
           ))}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       {/* Case Study Lightbox Modal (portaled to document.body) */}
       <ProjectModal
         project={selectedProject}
-        onClose={() => setSelectedIndex(null)}
+        onClose={handleClose}
         onNext={handleNext}
         onPrev={handlePrev}
       />

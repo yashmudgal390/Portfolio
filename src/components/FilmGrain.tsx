@@ -1,23 +1,21 @@
-import React from 'react';
+import React, { memo } from 'react';
 
-export const FilmGrain: React.FC = () => {
+// Static 128x128 repeating noise data URI (zero live feTurbulence filter repaints on scroll)
+const NOISE_TILE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E";
+
+export const FilmGrain: React.FC = memo(() => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40 opacity-[0.035] mix-blend-overlay"
-    >
-      <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
-        <filter id="studio-film-grain">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.82"
-            numOctaves="3"
-            stitchTiles="stitch"
-          />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="100%" height="100%" filter="url(#studio-film-grain)" />
-      </svg>
-    </div>
+      className="pointer-events-none fixed inset-0 z-40 opacity-[0.03]"
+      style={{
+        backgroundImage: `url("${NOISE_TILE}")`,
+        backgroundRepeat: 'repeat',
+        backgroundSize: '128px 128px',
+      }}
+    />
   );
-};
+});
+
+FilmGrain.displayName = 'FilmGrain';

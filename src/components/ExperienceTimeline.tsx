@@ -45,7 +45,7 @@ export const ExperienceTimeline: React.FC = () => {
               key={exp.id}
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px' }}
+              viewport={{ once: true, amount: 'some' }}
               transition={{
                 duration: 0.55,
                 delay: idx * 0.08,

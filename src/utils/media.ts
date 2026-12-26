@@ -2,7 +2,7 @@ const preloadedUrls = new Set<string>();
 
 /**
  * Injects Cloudinary video delivery transforms right after `/video/upload/`.
- * - Grid card previews (`isModal = false`): `f_auto,q_auto:eco,w_640/`
+ * - Grid card previews (`isModal = false`): `f_auto,q_auto:eco,w_480/`
  * - Full modal playback (`isModal = true`): `f_auto,q_auto:good,w_1280/`
  */
 export function getOptimizedVideoUrl(url: string | undefined, isModal: boolean): string {
@@ -11,7 +11,7 @@ export function getOptimizedVideoUrl(url: string | undefined, isModal: boolean):
     return url;
   }
 
-  const transform = isModal ? 'f_auto,q_auto:good,w_1280' : 'f_auto,q_auto:eco,w_640';
+  const transform = isModal ? 'f_auto,q_auto:good,w_1280' : 'f_auto,q_auto:eco,w_480';
 
   // Avoid double-injecting if already transformed
   if (url.includes('/video/upload/f_auto,')) {

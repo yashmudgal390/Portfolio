@@ -106,6 +106,7 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
           fade={0.75}
           opacity={0.34}
           grain={0.18}
+          dpr={1}
           mouseInteraction
           clickWave
         />
@@ -172,7 +173,7 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
           }
         }}
         aria-label="Watch full showreel in theater mode"
-        className="group relative mt-10 aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215] shadow-[0_24px_80px_rgba(0,0,0,0.65)] will-change-transform transform-gpu"
+        className="group relative mt-10 aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121215]"
       >
         {/* Background Video or Studio Motion Canvas */}
         {heroPreviewUrl ? (
@@ -185,7 +186,7 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
             muted
             playsInline
             preload="auto"
-            className="h-full w-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-[1.02] will-change-transform transform-gpu"
+            className="h-full w-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-[1.02] transform-gpu"
           />
         ) : (
           <div className="relative h-full w-full overflow-hidden bg-[#0e0e12]">
@@ -239,14 +240,14 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
           </div>
         )}
 
-        {/* Top Overlay Badges */}
+        {/* Top Overlay Badges (no backdrop-blur over video) */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
-          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#09090B]/75 px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-[#F4F4F5] backdrop-blur-md">
+          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-[#09090B]/85 px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-[#F4F4F5]">
             <span className="text-[#D9F99D]">REC</span>
             <span className="tabular-nums">{formatTime(elapsedSec)}</span>
           </div>
 
-          <div className="rounded-full border border-white/10 bg-[#09090B]/75 px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-[#D9F99D] backdrop-blur-md">
+          <div className="rounded-full border border-white/10 bg-[#09090B]/85 px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-[#D9F99D]">
             {SITE_CONFIG.showreel.specBadge}
           </div>
         </div>

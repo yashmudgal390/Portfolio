@@ -192,7 +192,7 @@ const FIT_ASPECT: Partial<Record<FlexCarouselFit, number>> = {
   landscape: 4 / 3,
 };
 const TAPS = 12;
-const PIXEL_BUDGET = 4.5e6;
+const PIXEL_BUDGET = 2.2e6;
 const INTRO_DURATION: Record<string, number> = {
   rise: 2.1,
   bloom: 1.6,
