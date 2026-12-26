@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #09090b;
+  }
+
+  /* Hide native cursor on desktop when custom magnetic cursor is active,
+     but keep native cursor visible over video controls */
+  @media (pointer: fine) {
+    body.has-custom-cursor,
+    body.has-custom-cursor a,
+    body.has-custom-cursor button,
+    body.has-custom-cursor [data-cursor] {
+      cursor: none !important;
+    }
+
+    body.has-custom-cursor video[controls],
+    body.has-custom-cursor [role='dialog'] {
+      cursor: auto !important;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid #d9f99d;
+    outline-offset: 3px;
+  }
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a3e635;
+}
+
+/* Tabular numbers for timecodes & counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyframe for subtle scanline / waveform shimmer */
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
