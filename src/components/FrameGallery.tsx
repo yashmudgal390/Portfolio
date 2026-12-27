@@ -17,7 +17,8 @@ const uploadedFrames: FlexCarouselItem[] = Object.entries(frameModules)
     const isGeneric =
       /^\d+$/.test(rawName) ||
       /^snapgram/i.test(rawName) ||
-      /^download(\s*\(\d+\))?$/i.test(rawName);
+      /^download(\s*\(\d+\))?$/i.test(rawName) ||
+      /^IMG[-_]\d+[-_]WA\d+/i.test(rawName);
     const title = isGeneric || !rawName
       ? `Frame ${String(idx + 1).padStart(2, '0')}`
       : rawName
