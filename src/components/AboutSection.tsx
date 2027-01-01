@@ -41,10 +41,7 @@ export const AboutSection: React.FC = () => {
             status="Available for Projects"
             statusColor="#A3E635"
             contactText="Contact"
-            avatarUrl={
-              uploadedPortrait ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=900&q=80&auto=format&fit=crop'
-            }
+            avatarUrl={uploadedPortrait || ''}
             holo={0.8}
             glare={0.5}
             tiltStrength={12}

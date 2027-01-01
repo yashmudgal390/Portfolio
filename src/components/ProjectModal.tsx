@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, Film, Sliders, Palette, Volume2 } from 'lucide-react';
@@ -20,6 +20,19 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
   onPrev,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'breakdown'>('breakdown');
+  const modalVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Immediately release Chrome video decoder buffer & RAM on close or switch
+  useEffect(() => {
+    const video = modalVideoRef.current;
+    return () => {
+      if (video) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+    };
+  }, [project?.id]);
 
   // Strict body & Lenis scroll lock while modal is open
   useEffect(() => {
@@ -44,8 +57,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
   if (typeof document === 'undefined') return null;
 
-  const modalVideoUrl = project ? getOptimizedVideoUrl(project.fullVideoUrl, true) : '';
-  const posterUrl = project ? getVideoPosterUrl(project.fullVideoUrl) : '';
+  const modalVideoUrl = project ? getOptimizedVideoUrl(project.fullVideoUrl, 'modal') : '';
+  const posterUrl = project ? getVideoPosterUrl(project.fullVideoUrl, 640) : '';
 
   return createPortal(
     <AnimatePresence>
@@ -116,6 +129,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 {modalVideoUrl ? (
                   /\.mp4(\?|$)/i.test(project.fullVideoUrl || '') ? (
                     <video
+                      ref={modalVideoRef}
                       key={project.id}
                       src={modalVideoUrl}
                       poster={posterUrl || undefined}

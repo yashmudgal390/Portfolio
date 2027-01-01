@@ -4,11 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Pause, Maximize2, X, Volume2, VolumeX } from 'lucide-react';
 import { SITE_CONFIG } from '../data/portfolioData';
 import Heatwave from './Heatwave';
-import {
-  getOptimizedVideoUrl,
-  getVideoPosterUrl,
-  preloadVideoUrl,
-} from '../utils/media';
+import { getOptimizedVideoUrl, getVideoPosterUrl } from '../utils/media';
 import { lockPageScroll, unlockPageScroll } from '../utils/scrollLock';
 
 interface HeroProps {
@@ -29,17 +25,29 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const heroPreviewUrl = useMemo(
-    () => getOptimizedVideoUrl(SITE_CONFIG.showreel.previewMp4, true),
+    () => getOptimizedVideoUrl(SITE_CONFIG.showreel.previewMp4, 'hero'),
     []
   );
   const heroPosterUrl = useMemo(
-    () => getVideoPosterUrl(SITE_CONFIG.showreel.previewMp4),
+    () => getVideoPosterUrl(SITE_CONFIG.showreel.previewMp4, 720),
     []
   );
   const fullReelOptimizedUrl = useMemo(
-    () => getOptimizedVideoUrl(SITE_CONFIG.showreel.fullReelUrl, true),
+    () => getOptimizedVideoUrl(SITE_CONFIG.showreel.fullReelUrl, 'modal'),
     []
   );
+  const modalVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Release modal video decoder buffer immediately when closed
+  useEffect(() => {
+    if (theaterOpen) return;
+    const modalVideo = modalVideoRef.current;
+    if (modalVideo) {
+      modalVideo.pause();
+      modalVideo.removeAttribute('src');
+      modalVideo.load();
+    }
+  }, [theaterOpen]);
 
   // Subtle live timecode counter for the preview card
   useEffect(() => {
@@ -162,7 +170,6 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
         animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
         transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
         onClick={() => setTheaterOpen(true)}
-        onPointerEnter={() => preloadVideoUrl(fullReelOptimizedUrl)}
         data-cursor="PLAY"
         role="button"
         tabIndex={0}
@@ -384,6 +391,7 @@ export const Hero: React.FC<HeroProps> = ({ ready, onModalChange }) => {
                     {fullReelOptimizedUrl ? (
                       /\.mp4(\?|$)/i.test(SITE_CONFIG.showreel.fullReelUrl) ? (
                         <video
+                          ref={modalVideoRef}
                           src={fullReelOptimizedUrl}
                           poster={heroPosterUrl || undefined}
                           controls

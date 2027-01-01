@@ -1,11 +1,4 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, ArrowUpRight } from 'lucide-react';
 import {
@@ -16,13 +9,7 @@ import {
   AccentTone,
 } from '../data/portfolioData';
 import { ProjectModal } from './ProjectModal';
-import {
-  getOptimizedVideoUrl,
-  getVideoPosterUrl,
-  preloadVideoUrl,
-} from '../utils/media';
-
-const MAX_CONCURRENT_VIDEOS = 3;
+import { getOptimizedVideoUrl, getVideoPosterUrl } from '../utils/media';
 
 const ACCENT_BADGE_MAP: Record<AccentTone, string> = {
   lime: 'border-[#D9F99D]/30 bg-[#D9F99D]/10 text-[#D9F99D]',
@@ -38,76 +25,64 @@ const ACCENT_BORDER_MAP: Record<AccentTone, string> = {
 
 interface VideoCardProps {
   project: ProjectItem;
-  shouldPlay: boolean;
+  pausedByModal: boolean;
   onOpen: (id: string) => void;
-  onHoverChange: (id: string | null) => void;
-  registerCard: (id: string, el: HTMLElement | null) => void;
 }
 
+/**
+ * Lightweight poster-first video card.
+ * - Initial page load downloads ONLY the tiny Cloudinary `.jpg` poster (`w_480`).
+ * - `<video preload="none">` is mounted and streamed ONLY while hovering on desktop.
+ * - On pointer leave (or modal open), the video is immediately paused and unmounted
+ *   so zero background decoding consumes RAM or bandwidth.
+ */
 const VideoCard: React.FC<VideoCardProps> = memo(
-  ({ project, shouldPlay, onOpen, onHoverChange, registerCard }) => {
+  ({ project, pausedByModal, onOpen }) => {
+    const [isHovered, setIsHovered] = useState(false);
+    const [posterFailed, setPosterFailed] = useState(false);
     const videoRef = useRef<HTMLVideoElement | null>(null);
 
     const isVertical = project.aspectRatio === '9:16';
     const isFourThree = project.aspectRatio === '4:3';
 
     const previewUrl = useMemo(
-      () => getOptimizedVideoUrl(project.previewVideoUrl, false),
+      () => getOptimizedVideoUrl(project.previewVideoUrl, 'preview'),
       [project.previewVideoUrl]
     );
     const posterUrl = useMemo(
-      () => getVideoPosterUrl(project.previewVideoUrl),
+      () => getVideoPosterUrl(project.previewVideoUrl, 480),
       [project.previewVideoUrl]
     );
-    const modalUrl = useMemo(
-      () => getOptimizedVideoUrl(project.fullVideoUrl, true),
-      [project.fullVideoUrl]
-    );
 
-    const setRef = useCallback(
-      (el: HTMLElement | null) => {
-        registerCard(project.id, el);
-      },
-      [project.id, registerCard]
-    );
+    const showHoverVideo = isHovered && !pausedByModal && Boolean(previewUrl);
 
-    // Play/pause based on shared observer + concurrency cap + modal state
+    // Explicitly release decoder buffer when hover video unmounts
     useEffect(() => {
       const video = videoRef.current;
-      if (!video) return;
-
-      if (shouldPlay) {
-        video.play().catch(() => {});
-      } else {
-        video.pause();
-      }
-    }, [shouldPlay]);
-
-    const handlePointerEnter = useCallback(() => {
-      onHoverChange(project.id);
-      preloadVideoUrl(modalUrl);
-    }, [modalUrl, onHoverChange, project.id]);
-
-    const handlePointerLeave = useCallback(() => {
-      onHoverChange(null);
-    }, [onHoverChange]);
+      return () => {
+        if (video) {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        }
+      };
+    }, [showHoverVideo]);
 
     const handleOpen = useCallback(() => {
+      setIsHovered(false);
       onOpen(project.id);
     }, [onOpen, project.id]);
 
     return (
       <motion.article
-        ref={setRef}
         layout="position"
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         onClick={handleOpen}
-        onPointerEnter={handlePointerEnter}
-        onPointerLeave={handlePointerLeave}
-        onFocus={handlePointerEnter}
+        onPointerEnter={() => setIsHovered(true)}
+        onPointerLeave={() => setIsHovered(false)}
         data-cursor="VIEW"
         role="button"
         tabIndex={0}
@@ -133,16 +108,38 @@ const VideoCard: React.FC<VideoCardProps> = memo(
             }`}
             style={{ background: project.posterGradient }}
           >
-            <video
-              ref={videoRef}
-              src={previewUrl}
-              poster={posterUrl || undefined}
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] transform-gpu"
-            />
+            {/* Lightweight static poster thumbnail */}
+            {posterUrl && !posterFailed ? (
+              <img
+                src={posterUrl}
+                alt={project.title}
+                loading="lazy"
+                decoding="async"
+                onError={() => setPosterFailed(true)}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] transform-gpu"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <span className="font-mono text-xs tracking-[0.2em] text-[#A1A1AA]">
+                  {project.index} // {project.aspectRatio}
+                </span>
+              </div>
+            )}
+
+            {/* Stream preview video ONLY while actively hovered */}
+            {showHoverVideo && (
+              <video
+                ref={videoRef}
+                src={previewUrl}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="none"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            )}
+
             {/* Lightweight opaque badges — zero backdrop-blur over video */}
             <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-[#09090B]/75 to-transparent p-3">
               <span className="rounded-full border border-white/10 bg-[#09090B]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-[0.16em] text-[#F4F4F5]">
@@ -201,91 +198,16 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
 }) => {
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [visibleIds, setVisibleIds] = useState<Set<string>>(() => new Set());
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  const cardElementsRef = useRef<Map<string, HTMLElement>>(new Map());
-  const observerRef = useRef<IntersectionObserver | null>(null);
 
   const filteredProjects = useMemo(() => {
     if (activeCategory === 'All') return PROJECTS;
     return PROJECTS.filter((p) => p.category === activeCategory);
   }, [activeCategory]);
 
-  // Single shared IntersectionObserver across all portfolio video cards
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setVisibleIds((prev) => {
-          let changed = false;
-          const next = new Set(prev);
-          for (const entry of entries) {
-            const id = (entry.target as HTMLElement).dataset.projectId;
-            if (!id) continue;
-            if (entry.isIntersecting) {
-              if (!next.has(id)) {
-                next.add(id);
-                changed = true;
-              }
-            } else if (next.has(id)) {
-              next.delete(id);
-              changed = true;
-            }
-          }
-          return changed ? next : prev;
-        });
-      },
-      { threshold: 0.25 }
-    );
-
-    observerRef.current = observer;
-
-    cardElementsRef.current.forEach((el) => observer.observe(el));
-
-    return () => {
-      observer.disconnect();
-      observerRef.current = null;
-    };
-  }, [filteredProjects]);
-
-  const registerCard = useCallback((id: string, el: HTMLElement | null) => {
-    const map = cardElementsRef.current;
-    const prevEl = map.get(id);
-    if (prevEl && prevEl !== el) {
-      observerRef.current?.unobserve(prevEl);
-      map.delete(id);
-    }
-    if (el) {
-      el.dataset.projectId = id;
-      map.set(id, el);
-      observerRef.current?.observe(el);
-    }
-  }, []);
-
   const selectedProject: ProjectItem | null =
     selectedIndex !== null ? filteredProjects[selectedIndex] ?? null : null;
 
   const isAnyModalOpen = Boolean(selectedProject) || externalModalOpen;
-
-  // Strictly cap active concurrent playing videos to MAX_CONCURRENT_VIDEOS (3),
-  // prioritizing hovered card and pausing all when any modal is open.
-  const activePlayingIds = useMemo(() => {
-    const playing = new Set<string>();
-    if (isAnyModalOpen) return playing;
-
-    if (hoveredId && filteredProjects.some((p) => p.id === hoveredId)) {
-      playing.add(hoveredId);
-    }
-
-    for (const p of filteredProjects) {
-      if (playing.size >= MAX_CONCURRENT_VIDEOS) break;
-      if (visibleIds.has(p.id)) {
-        playing.add(p.id);
-      }
-    }
-
-    return playing;
-  }, [filteredProjects, hoveredId, isAnyModalOpen, visibleIds]);
 
   const handleOpenById = useCallback(
     (id: string) => {
@@ -341,7 +263,6 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
                 onClick={() => {
                   setActiveCategory(category);
                   setSelectedIndex(null);
-                  setVisibleIds(new Set());
                 }}
                 className={`relative rounded-full px-4 py-2 font-mono text-[11px] tracking-[0.12em] transition-colors ${
                   isActive ? 'text-[#09090B]' : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
@@ -368,10 +289,8 @@ export const SelectedWork: React.FC<SelectedWorkProps> = ({
             <VideoCard
               key={project.id}
               project={project}
-              shouldPlay={activePlayingIds.has(project.id)}
+              pausedByModal={isAnyModalOpen}
               onOpen={handleOpenById}
-              onHoverChange={setHoveredId}
-              registerCard={registerCard}
             />
           ))}
         </AnimatePresence>

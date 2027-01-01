@@ -1,30 +1,41 @@
-const preloadedUrls = new Set<string>();
+export type VideoQualityMode = 'preview' | 'hero' | 'modal';
+
+const VIDEO_TRANSFORMS: Record<VideoQualityMode, string> = {
+  preview: 'f_auto,q_auto:eco,w_480',
+  hero: 'f_auto,q_auto:eco,w_720',
+  modal: 'f_auto,q_auto:good,w_1280',
+};
 
 /**
  * Injects Cloudinary video delivery transforms right after `/video/upload/`.
- * - Grid card previews (`isModal = false`): `f_auto,q_auto:eco,w_480/`
- * - Full modal playback (`isModal = true`): `f_auto,q_auto:good,w_1280/`
+ * - `preview` (grid hover loop): `f_auto,q_auto:eco,w_480`
+ * - `hero` (initial showreel preview): `f_auto,q_auto:eco,w_720`
+ * - `modal` (full lightbox player): `f_auto,q_auto:good,w_1280`
  */
-export function getOptimizedVideoUrl(url: string | undefined, isModal: boolean): string {
+export function getOptimizedVideoUrl(
+  url: string | undefined,
+  mode: VideoQualityMode
+): string {
   if (!url) return '';
   if (!url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
     return url;
   }
-
-  const transform = isModal ? 'f_auto,q_auto:good,w_1280' : 'f_auto,q_auto:eco,w_480';
 
   // Avoid double-injecting if already transformed
   if (url.includes('/video/upload/f_auto,')) {
     return url;
   }
 
-  return url.replace('/video/upload/', `/video/upload/${transform}/`);
+  return url.replace('/video/upload/', `/video/upload/${VIDEO_TRANSFORMS[mode]}/`);
 }
 
 /**
- * Generates an instant first-frame JPG poster from a Cloudinary video URL.
+ * Generates an instant lightweight first-frame JPG poster from a Cloudinary video URL.
  */
-export function getVideoPosterUrl(url: string | undefined): string {
+export function getVideoPosterUrl(
+  url: string | undefined,
+  width: number = 480
+): string {
   if (!url) return '';
   if (!url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) {
     return '';
@@ -32,22 +43,28 @@ export function getVideoPosterUrl(url: string | undefined): string {
 
   const withTransform = url.replace(
     '/video/upload/',
-    '/video/upload/so_0,f_auto,q_auto,w_640/'
+    `/video/upload/so_0,f_auto,q_auto:eco,w_${width}/`
   );
 
   return withTransform.replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg$2');
 }
 
 /**
- * Silently warms up a video URL via `<link rel="preload" as="video">`.
+ * Optimizes Cloudinary image URLs with eco compression and width capping.
  */
-export function preloadVideoUrl(url: string | undefined): void {
-  if (!url || typeof document === 'undefined' || preloadedUrls.has(url)) return;
-  preloadedUrls.add(url);
-
-  const link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'video';
-  link.href = url;
-  document.head.appendChild(link);
+export function getOptimizedImageUrl(
+  url: string | undefined,
+  width: number = 800
+): string {
+  if (!url) return '';
+  if (!url.includes('res.cloudinary.com') || !url.includes('/image/upload/')) {
+    return url;
+  }
+  if (url.includes('/image/upload/f_auto,')) {
+    return url;
+  }
+  return url.replace(
+    '/image/upload/',
+    `/image/upload/f_auto,q_auto:eco,w_${width}/`
+  );
 }

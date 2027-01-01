@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Mail01Icon } from '@hugeicons/core-free-icons';
 
@@ -76,9 +76,7 @@ const FOILS: Record<'dark' | 'light', Record<string, string>> = {
   },
 };
 
-const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='500' height='500'><filter id='g' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0.55 0 0 0 -0.24 0.55 0 0 0 -0.24 0.55 0 0 0 -0.24 0 0 0 0 1'/></filter><rect width='100%' height='100%' filter='url(#g)'/></svg>"
-)}")`;
+const GRAIN = 'none';
 
 const SPECTRUM =
   'repeating-linear-gradient(0deg, hsl(2, 100%, 73%) 5%, hsl(53, 100%, 69%) 10%, hsl(93, 100%, 69%) 15%, hsl(176, 100%, 76%) 20%, hsl(228, 100%, 74%) 25%, hsl(260, 100%, 76%) 30%, hsl(2, 100%, 73%) 35%)';
@@ -181,7 +179,7 @@ const SHADE_STYLE: React.CSSProperties = {
 const ROOT =
   'relative w-[340px] max-w-full touch-pan-y [perspective:1000px] [-webkit-tap-highlight-color:transparent]';
 const BODY =
-  'relative flex flex-col gap-[10px] rounded-[calc(var(--pc-radius)+10px)] p-[10px] backdrop-blur-[20px] backdrop-saturate-[1.6] will-change-transform [background:var(--pc-frame)] [box-shadow:var(--pc-frame-shadow)] [transform:rotateX(var(--pc-rotate-x))_rotateY(var(--pc-rotate-y))]';
+  'relative flex flex-col gap-[10px] rounded-[calc(var(--pc-radius)+10px)] p-[10px] will-change-transform [background:var(--pc-frame)] [box-shadow:var(--pc-frame-shadow)] [transform:rotateX(var(--pc-rotate-x))_rotateY(var(--pc-rotate-y))]';
 const TILE =
   'relative isolate aspect-[4/5] overflow-hidden rounded-[var(--pc-radius)] [background:var(--pc-backdrop)] [box-shadow:var(--pc-tile-shadow)]';
 const LAYER = 'pointer-events-none absolute inset-0 rounded-[inherit]';
@@ -250,6 +248,22 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
   className = '',
 }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [miniAvatarFailed, setMiniAvatarFailed] = useState(false);
+  const initials = (name || 'YM')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  useEffect(() => {
+    setMiniAvatarFailed(false);
+  }, [miniAvatarUrl]);
   const engineRef = useRef<{
     aim: (nx: number, ny: number, on?: boolean) => void;
     release: () => void;
@@ -519,15 +533,25 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
             <span className={HOLO_LAYER} style={GLOW_STYLE} />
             <span className={HOLO_LAYER} style={SHIFT_STYLE} />
           </span>
-          {avatarUrl && (
+          {avatarUrl && !avatarFailed ? (
             <img
               className={PHOTO}
               style={PHOTO_STYLE}
               src={avatarUrl}
               alt={name || ''}
-              loading="lazy"
+              decoding="async"
               draggable={false}
+              onError={() => setAvatarFailed(true)}
             />
+          ) : (
+            <div
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#1f1d28] via-[#121215] to-[#09090B]"
+              aria-hidden="true"
+            >
+              <span className="font-display text-5xl font-bold tracking-tight text-[#D9F99D]/80">
+                {initials}
+              </span>
+            </div>
           )}
           {(name || title) && (
             <>
@@ -543,14 +567,16 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
 
         {showUserInfo && (
           <div className={FOOTER}>
-            {miniAvatarUrl && (
+            {miniAvatarUrl && !miniAvatarFailed && (
               <span className={AVATAR}>
                 <img
                   className={AVATAR_IMAGE}
                   src={miniAvatarUrl}
                   alt=""
                   loading="lazy"
+                  decoding="async"
                   draggable={false}
+                  onError={() => setMiniAvatarFailed(true)}
                 />
               </span>
             )}
